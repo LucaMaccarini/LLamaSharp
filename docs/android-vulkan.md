@@ -2,7 +2,7 @@
 
 Questo branch genera, via GitHub Actions, librerie native `llama.cpp` per
 Android arm64-v8a con backend **Vulkan** (`GGML_VULKAN=ON`) e backend CPU, plus
-`llama-bench`/`llama-cli` per verifica su dispositivo.
+`llama-bench`/`llama-app` per verifica su dispositivo.
 
 ## Cosa produce la CI
 
@@ -42,4 +42,4 @@ adb shell "cd /data/local/tmp/llama && ./llama-bench -m modello.gguf -p 512 -n 1
   blocca la produzione locale di binari).
 - Da validare: caricamento su emulatore Android e poi su telefono reale
   (Xiaomi 15T, Mali-G720) con llama-bench; sanity del testo generato con
-  llama-cli a `-ngl 99`.
+  llama-app a `-ngl 99`.

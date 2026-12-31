@@ -88,13 +88,13 @@ jobs:
             -DLLAMA_ALL_WARNINGS=OFF
 
       - name: Build
-        run: cmake --build build --target llama ggml ggml-base ggml-cpu ggml-vulkan mtmd llama-bench llama-cli -j "$(nproc)"
+        run: cmake --build build --target llama ggml ggml-base ggml-cpu ggml-vulkan mtmd llama-bench llama-app -j "$(nproc)"
 
       - name: Package
         run: |
           mkdir -p package/native package/tools
           find build -name "*.so" -exec cp -v {} package/native/ \;
-          find build -name "llama-bench" -o -name "llama-cli" | xargs -r -I{} cp -v {} package/tools/
+          find build \( -name "llama-bench" -o -name "llama-app" \) -type f | xargs -r -I{} cp -v {} package/tools/
           (cd package && sha256sum native/*.so tools/* > SHA256SUMS)
           ZIP="llamasharp-android-arm64-vulkan"
           cp package/SHA256SUMS "$ZIP-SHA256SUMS.txt"
