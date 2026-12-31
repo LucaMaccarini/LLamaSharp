@@ -45,14 +45,12 @@ jobs:
           echo "NDK_DIR=$NDK_DIR" >> "$GITHUB_ENV"
           "$NDK_DIR/$CLANG" --version
 
-      - name: Setup glslc (Vulkan shader tools)
+      - name: Install glslc from Ubuntu (same approach as llama.cpp build-vulkan.yml)
         run: |
-          curl -sSL -o /tmp/glslc.zip "https://github.com/KhronosGroup/Vulkan-Shader-Tools/releases/download/v1.4.309.0/glslc-v1.4.309.0-linux.zip"
-          mkdir -p /opt/glslc && unzip -q /tmp/glslc.zip -d /opt/glslc
-          GLSLC=$(find /opt/glslc -name glslc -type f | head -n1)
-          sudo cp "$GLSLC" /usr/local/bin/glslc
-          sudo chmod +x /usr/local/bin/glslc
+          sudo apt-get update
+          sudo apt-get install -y glslc glslang-tools
           glslc --version
+          glslangValidator --version | head -n1
 
       - name: Setup SPIRV-Headers (CMake package)
         run: |
@@ -76,8 +74,6 @@ jobs:
             -DBUILD_SHARED_LIBS=ON \
             "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384" \
             -DCMAKE_PREFIX_PATH=/opt/spirv-headers \
-            -DVulkan_GLSLC_EXECUTABLE=/usr/local/bin/glslc \
-            -DVulkan_GLSLANG_VALIDATOR_EXECUTABLE=/usr/local/bin/glslc \
             -DLLAMA_BUILD_TESTS=OFF \
             -DLLAMA_BUILD_EXAMPLES=OFF \
             -DLLAMA_BUILD_SERVER=ON \
