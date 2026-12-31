@@ -59,7 +59,7 @@ jobs:
             -DANDROID_PLATFORM=android-28 \
             -DCMAKE_BUILD_TYPE=Release \
             -DGGML_NATIVE=OFF \
-            -DGGML_CPU_ARM_ARCH=${{ github.event.inputs.arm_arch || 'armv8.6-a+i8mm+dotprod+fp16' }} \
+            -DGGML_CPU_ARM_ARCH=${{ github.event.inputs.arm_arch || 'armv8-a' }} \
             -DGGML_OPENMP=OFF \
             -DGGML_LLAMAFILE=OFF \
             -DBUILD_SHARED_LIBS=ON \
@@ -82,7 +82,7 @@ jobs:
           find build -name "*.so" -exec cp -v {} package/native/ \;
           find build \( -name "llama-bench" -o -name "llama-app" \) -type f | xargs -r -I{} cp -v {} package/tools/
           (cd package && sha256sum native/*.so tools/* > SHA256SUMS)
-          ZIP="llamasharp-android-arm64-cpu-optimized"
+          ZIP="llamasharp-android-arm64-cpu-baseline"
           cp package/SHA256SUMS "$ZIP-SHA256SUMS.txt"
           cd package && zip -qr "../$ZIP.zip" . && cd ..
           echo "ZIP_NAME=$ZIP" >> "$GITHUB_ENV"
