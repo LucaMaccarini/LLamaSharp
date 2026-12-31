@@ -6,10 +6,13 @@ name: android-vulkan
 # Si lancia a ogni push sul branch (es. dopo l'aggiornamento del fork a una
 # nuova versione di LLamaSharp/llama.cpp) e a mano via workflow_dispatch.
 #
-# Nota: GGML_CPU_ARM_ARCH=armv8-a (generico, senza i8mm/bf16) perché il
-# backend CPU del pacchetto Vulkan viene eseguito anche sull'emulatore
-# x86_64 API-34 (ndk_translation), che non supporta i8mm/bf16; sul telefono
-# il lavoro pesante è sulla GPU Vulkan.
+# Vengono prodotte DUE varianti dell'artifact:
+#   - armv8a: backend CPU generico (armv8-a), sicuro su qualsiasi dispositivo
+#     incluso l'emulatore x86_64 API-34 (ndk_translation, senza i8mm/bf16);
+#   - i8mm:   backend CPU compilato per armv8.6-a+i8mm+dotprod+fp16, per
+#     dispositivi reali moderni (es. Dimensity 8400 dello Xiaomi 15T); su
+#     hardware senza i8mm il binario CPU va in SIGILL.
+# La parte Vulkan è identica nelle due varianti.
 
 on:
   push:
@@ -22,6 +25,14 @@ permissions:
 jobs:
   build-android-arm64:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch_label: armv8a
+            arch_flag: armv8-a
+          - arch_label: i8mm
+            arch_flag: armv8.6-a+i8mm+dotprod+fp16
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -85,7 +96,7 @@ jobs:
             -DANDROID_PLATFORM=android-28 \
             -DCMAKE_BUILD_TYPE=Release \
             -DGGML_NATIVE=OFF \
-            -DGGML_CPU_ARM_ARCH=armv8-a \
+            -DGGML_CPU_ARM_ARCH=${{ matrix.arch_flag }} \
             -DGGML_OPENMP=OFF \
             -DGGML_LLAMAFILE=OFF \
             -DGGML_VULKAN=ON \
@@ -112,7 +123,7 @@ jobs:
           # llama-cli/llama-completion per il sanity check della generazione su GPU
           find build \( -name "llama-bench" -o -name "llama-app" -o -name "llama-cli" -o -name "llama-completion" \) -type f | xargs -r -I{} cp -v {} package/tools/
           (cd package && sha256sum native/*.so tools/* > SHA256SUMS)
-          ZIP="llamasharp-android-arm64-vulkan"
+          ZIP="llamasharp-android-arm64-vulkan-${{ matrix.arch_label }}"
           cp package/SHA256SUMS "$ZIP-SHA256SUMS.txt"
           cd package && zip -qr "../$ZIP.zip" . && cd ..
           echo "ZIP_NAME=$ZIP" >> "$GITHUB_ENV"
