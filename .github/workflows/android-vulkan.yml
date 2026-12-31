@@ -52,14 +52,18 @@ jobs:
           glslc --version
           git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git /opt/spirv-headers
           # llama.cpp non vendorizza Vulkan-Hpp (vulkan/vulkan.hpp): va fornito a parte.
-          # dal 2025 Vulkan-Hpp ha le header C++ in vulkan/ alla radice e le header C
-          # (vulkan.h/vulkan_core.h) in un submodule (Vulkan-Headers): si unisce tutto
-          # in /opt/vkinc/vulkan/ (per #include <vulkan/vulkan.hpp>).
-          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/KhronosGroup/Vulkan-Hpp.git /opt/vulkan-hpp
-          mkdir -p /opt/vkinc/vulkan
-          cp -r /opt/vulkan-hpp/Vulkan-Headers/include/vulkan/. /opt/vkinc/vulkan/
+          # Layout Khronos 2025+: Vulkan-Headers (repo autonomo, senza submodule) ha
+          # le header C in include/vulkan + include/vk_video; Vulkan-Hpp ha le C++ in
+          # vulkan/ alla radice. Si costruisce /opt/vkinc con vulkan/ e vk_video/
+          # separatamente (vulkan_core.h include "vk_video/...").
+          git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git /opt/vulkan-headers
+          git clone --depth 1 --no-recurse-submodules https://github.com/KhronosGroup/Vulkan-Hpp.git /opt/vulkan-hpp
+          mkdir -p /opt/vkinc/vulkan /opt/vkinc/vk_video
+          cp -r /opt/vulkan-headers/include/vulkan/. /opt/vkinc/vulkan/
+          cp -r /opt/vulkan-headers/include/vk_video/. /opt/vkinc/vk_video/
           cp /opt/vulkan-hpp/vulkan/*.hpp /opt/vkinc/vulkan/
-          ls /opt/vkinc/vulkan/ | head -20
+          ls /opt/vkinc/vulkan/ | head -5
+          ls /opt/vkinc/vk_video/
           mkdir -p /opt/spirv-headers-cfg
           cat > /opt/spirv-headers-cfg/SPIRV-HeadersConfig.cmake <<'EOF'
           add_library(SPIRV-Headers::SPIRV-Headers INTERFACE IMPORTED)
