@@ -149,5 +149,6 @@ jobs:
           echo "HTTP $HTTP_CODE - $(cat /tmp/publish-response.txt)"
           case "$HTTP_CODE" in
             200|201) echo "Pubblicato $PKG_ID $PKG_VERSION su GitHub Packages." ;;
+            409) echo "::warning::Versione $PKG_VERSION già presente sul registry: pubblicazione saltata (il nupkg resta disponibile come artifact)." ;;
             *) echo "::error::Pubblicazione fallita (HTTP $HTTP_CODE)"; exit 1 ;;
           esac
