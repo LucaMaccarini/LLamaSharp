@@ -1,0 +1,112 @@
+name: android-vulkan
+
+# Compila llama.cpp (submodule pinnato del branch) per Android arm64-v8a con
+# backend Vulkan (GGML_VULKAN=ON) + backend CPU, e pubblica le librerie native
+# + llama-bench/llama-cli come artifact.
+# Si lancia a ogni push sul branch (es. dopo l'aggiornamento del fork a una
+# nuova versione di LLamaSharp/llama.cpp) e a mano via workflow_dispatch.
+
+on:
+  push:
+    branches: [android-vulkan]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 1
+
+      - name: Init llama.cpp submodule (pinned commit)
+        run: |
+          git submodule update --init --depth 1 llama.cpp
+          echo "LLAMA_CPP_COMMIT=$(git -C llama.cpp rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Setup Android NDK r27c
+        run: |
+          NDK_DIR=""
+          if [ -n "$ANDROID_NDK_ROOT" ] && [ -f "$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" ]; then
+            NDK_DIR="$ANDROID_NDK_ROOT"
+          else
+            curl -sSL -o /tmp/ndk.zip "https://dl.google.com/android/repository/android-ndk-r27c-linux.zip"
+            sudo mkdir -p /opt/android
+            sudo chmod 777 /opt/android
+            unzip -q /tmp/ndk.zip -d /opt/android
+            NDK_DIR="/opt/android/android-ndk-r27c"
+          fi
+          echo "NDK_DIR=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Setup glslc (Vulkan shader tools)
+        run: |
+          curl -sSL -o /tmp/glslc.zip "https://github.com/KhronosGroup/Vulkan-Shader-Tools/releases/download/v1.4.309.0/glslc-v1.4.309.0-linux.zip"
+          mkdir -p /opt/glslc && unzip -q /tmp/glslc.zip -d /opt/glslc
+          GLSLC=$(find /opt/glslc -name glslc -type f | head -n1)
+          sudo cp "$GLSLC" /usr/local/bin/glslc
+          sudo chmod +x /usr/local/bin/glslc
+          glslc --version
+
+      - name: Setup SPIRV-Headers (CMake package)
+        run: |
+          git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git /tmp/SPIRV-Headers
+          cmake -S /tmp/SPIRV-Headers -B /tmp/spv-build -DCMAKE_INSTALL_PREFIX=/opt/spirv-headers
+          cmake --install /tmp/spv-build
+
+      - name: Configure (CMake)
+        run: |
+          cmake -S llama.cpp -B build \
+            -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DGGML_NATIVE=OFF \
+            -DGGML_CPU_ARM_ARCH=armv8.6-a+i8mm+dotprod+fp16 \
+            -DGGML_OPENMP=OFF \
+            -DGGML_LLAMAFILE=OFF \
+            -DGGML_VULKAN=ON \
+            -DBUILD_SHARED_LIBS=ON \
+            "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384" \
+            -DCMAKE_PREFIX_PATH=/opt/spirv-headers \
+            -DVulkan_GLSLC_EXECUTABLE=/usr/local/bin/glslc \
+            -DVulkan_GLSLANG_VALIDATOR_EXECUTABLE=/usr/local/bin/glslc \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_SERVER=OFF \
+            -DLLAMA_BUILD_COMMON=ON \
+            -DLLAMA_BUILD_TOOLS=ON \
+            -DLLAMA_BUILD_MTMD=ON \
+            -DLLAMA_OPENSSL=OFF \
+            -DLLAMA_ALL_WARNINGS=OFF
+
+      - name: Build
+        run: cmake --build build --target llama ggml ggml-base ggml-cpu ggml-vulkan mtmd llama-bench llama-cli -j "$(nproc)"
+
+      - name: Package
+        run: |
+          mkdir -p package/native package/tools
+          find build -name "*.so" -exec cp -v {} package/native/ \;
+          find build -name "llama-bench" -o -name "llama-cli" | xargs -r -I{} cp -v {} package/tools/
+          (cd package && sha256sum native/*.so tools/* > SHA256SUMS)
+          ZIP="llamasharp-android-arm64-vulkan"
+          cp package/SHA256SUMS "$ZIP-SHA256SUMS.txt"
+          cd package && zip -qr "../$ZIP.zip" . && cd ..
+          echo "ZIP_NAME=$ZIP" >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}-${{ env.LLAMA_CPP_COMMIT }}
+          path: ${{ env.ZIP_NAME }}.zip
+
+      - name: Upload SHA256 sums
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}-sha256-${{ env.LLAMA_CPP_COMMIT }}
+          path: ${{ env.ZIP_NAME }}-SHA256SUMS.txt
