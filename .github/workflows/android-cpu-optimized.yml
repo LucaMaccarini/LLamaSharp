@@ -2,9 +2,13 @@ name: android-cpu-optimized
 
 # Compila llama.cpp (submodule pinnato del branch) per Android arm64-v8a con
 # optimize CPU-specifiche (armv8.6-a + i8mm + dotprod + fp16, OpenMP off) e
-# pubblica le librerie native + llama-bench/llama-cli come artifact.
+# pubblica le librerie native + llama-bench/llama-cli come artifact, in più
+# assembla e pubblica il pacchetto NuGet LLamaSharp.Backend.Cpu.Android.i8mm
+# sul registry git-based (repo LucaMaccarini/Packages).
 # Si lancia a ogni push sul branch (es. dopo l'aggiornamento del fork a una
 # nuova versione di LLamaSharp/llama.cpp) e a mano via workflow_dispatch.
+# Il publish richiede il secret PACKAGES_TOKEN (PAT classic con scope 'repo'
+# del utente LucaMaccarini, autorizzato a scrivere sul repo Packages).
 
 on:
   push:
@@ -98,3 +102,52 @@ jobs:
         with:
           name: ${{ env.ZIP_NAME }}-sha256-${{ env.LLAMA_CPP_COMMIT }}
           path: ${{ env.ZIP_NAME }}-SHA256SUMS.txt
+
+      - name: Extract LLamaSharp version
+        run: |
+          VERSION=$(grep -oE '<Version>[^<]+</Version>' LLama/LLamaSharp.csproj | head -1 | sed -E 's/<Version>([^<]+)<\/Version>/\1/')
+          if [ -z "$VERSION" ]; then echo "Versione LLamaSharp non trovata in LLama/LLamaSharp.csproj"; exit 1; fi
+          echo "PKG_ID=LLamaSharp.Backend.Cpu.Android.i8mm" >> "$GITHUB_ENV"
+          echo "PKG_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Assemble NuGet package
+        run: |
+          root=nuget
+          rm -rf "$root"
+          mkdir -p "$root/package/build/netstandard2.0" "$root/package/LLamaSharpRuntimes/android-arm64-v8a/native"
+          cp ci/nupkg/"$PKG_ID".props "$root/package/build/netstandard2.0/"
+          for lib in libllama libggml libggml-base libggml-cpu libmtmd; do
+            src=$(find build -name "$lib.so" -type f | head -1)
+            if [ -z "$src" ]; then echo "libreria mancante nella build: $lib.so"; exit 1; fi
+            cp -v "$src" "$root/package/LLamaSharpRuntimes/android-arm64-v8a/native/"
+          done
+          sed -e "s/__VERSION__/$PKG_VERSION/g" -e "s/__COMMIT__/$LLAMA_CPP_COMMIT/g" ci/nupkg/"$PKG_ID".nuspec.template "$root/package/$PKG_ID.nuspec"
+          (cd "$root/package" && zip -qr "../$PKG_ID.$PKG_VERSION.nupkg" .)
+          ls -l "$root/$PKG_ID.$PKG_VERSION.nupkg"
+
+      - name: Upload nupkg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PKG_ID }}.${{ env.PKG_VERSION }}
+          path: nuget/${{ env.PKG_ID }}.${{ env.PKG_VERSION }}.nupkg
+
+      - name: Publish nupkg to Packages registry (git feed)
+        env:
+          PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+        run: |
+          if [ -z "$PACKAGES_TOKEN" ]; then
+            echo "::warning::Secret PACKAGES_TOKEN non configurato: pubblicazione al registry saltata (il nupkg resta disponibile come artifact)."
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:${PACKAGES_TOKEN}@github.com/LucaMaccarini/Packages.git" /tmp/packages-feed
+          cp -v "nuget/$PKG_ID.$PKG_VERSION.nupkg" /tmp/packages-feed/
+          cd /tmp/packages-feed
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$PKG_ID.$PKG_VERSION.nupkg"
+          if git diff --cached --quiet; then
+            echo "Pacchetto $PKG_ID $PKG_VERSION già presente nel registry: nulla da pubblicare."
+            exit 0
+          fi
+          git commit -m "feat: $PKG_ID $PKG_VERSION (llama.cpp $LLAMA_CPP_COMMIT, armv8.6-a+i8mm+dotprod+fp16, pagine 16 KB)"
+          git push origin "HEAD:main"

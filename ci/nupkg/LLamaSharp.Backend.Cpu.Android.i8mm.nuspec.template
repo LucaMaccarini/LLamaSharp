@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/developer/msbuild/2011/08/nuspec.xsd">
+  <metadata>
+    <id>LLamaSharp.Backend.Cpu.Android.i8mm</id>
+    <version>__VERSION__</version>
+    <title>LLamaSharp.Backend.Cpu.Android.i8mm, backend CPU Android ottimizzato con i8mm</title>
+    <authors>LucaMaccarini, llama.cpp Authors</authors>
+    <owners>LucaMaccarini</owners>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <license type="expression">MIT</license>
+    <licenseUrl>https://licenses.nuget.org/MIT</licenseUrl>
+    <projectUrl>https://github.com/LucaMaccarini/Packages</projectUrl>
+    <description>Backend CPU per LLamaSharp su Android (solo arm64-v8a), basato su LLamaSharp.Backend.Cpu.Android __VERSION__ (llama.cpp commit __COMMIT__). Le librerie native arm64 sono ricompilate in Release con -DGGML_CPU_ARM_ARCH=armv8.6-a+i8mm+dotprod+fp16, -DGGML_NATIVE=OFF, -DGGML_OPENMP=OFF, -DGGML_LLAMAFILE=OFF e allineamento a pagine da 16 KB. Richiede un SoC ARMv8.6-A con estensione i8mm (es. Dimensity 8400, Snapdragon 8 Gen 3 e successivi). Su SoC privi di i8mm usare LLamaSharp.Backend.Cpu.Android upstream.</description>
+    <releaseNotes>Versione allineata a LLamaSharp.Backend.Cpu.Android __VERSION__; uniche differenze: librerie native arm64-v8a ottimizzate (i8mm) e nessuna libreria x86_64.</releaseNotes>
+    <copyright>Copyright 2023 The llama.cpp Authors. All rights reserved.</copyright>
+    <tags>LLamaSharp LLama LLM Android i8mm armv8.6 llama.cpp optimized</tags>
+    <repository type="git" url="https://github.com/LucaMaccarini/Packages.git" />
+  </metadata>
+</package>
