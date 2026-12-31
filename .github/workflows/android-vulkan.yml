@@ -51,6 +51,8 @@ jobs:
           sudo apt-get install -y glslc glslang-tools git
           glslc --version
           git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git /opt/spirv-headers
+          # llama.cpp non vendorizza Vulkan-Hpp (vulkan/vulkan.hpp): va fornito a parte
+          git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Hpp.git /opt/vulkan-hpp
           mkdir -p /opt/spirv-headers-cfg
           cat > /opt/spirv-headers-cfg/SPIRV-HeadersConfig.cmake <<'EOF'
           add_library(SPIRV-Headers::SPIRV-Headers INTERFACE IMPORTED)
@@ -74,6 +76,7 @@ jobs:
             -DBUILD_SHARED_LIBS=ON \
             "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384" \
             -DSPIRV-Headers_DIR=/opt/spirv-headers-cfg \
+            -DCMAKE_CXX_FLAGS="-isystem /opt/vulkan-hpp/include" \
             -DLLAMA_BUILD_TESTS=OFF \
             -DLLAMA_BUILD_EXAMPLES=OFF \
             -DLLAMA_BUILD_SERVER=ON \
