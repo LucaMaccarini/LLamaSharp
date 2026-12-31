@@ -109,7 +109,8 @@ jobs:
         run: |
           mkdir -p package/native package/tools
           find build -name "*.so" -exec cp -v {} package/native/ \;
-          find build \( -name "llama-bench" -o -name "llama-app" \) -type f | xargs -r -I{} cp -v {} package/tools/
+          # llama-cli/llama-completion per il sanity check della generazione su GPU
+          find build \( -name "llama-bench" -o -name "llama-app" -o -name "llama-cli" -o -name "llama-completion" \) -type f | xargs -r -I{} cp -v {} package/tools/
           (cd package && sha256sum native/*.so tools/* > SHA256SUMS)
           ZIP="llamasharp-android-arm64-vulkan"
           cp package/SHA256SUMS "$ZIP-SHA256SUMS.txt"
