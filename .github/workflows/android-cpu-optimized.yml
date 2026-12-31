@@ -10,6 +10,11 @@ on:
   push:
     branches: [android-cpu-optimized]
   workflow_dispatch:
+    inputs:
+      arm_arch:
+        description: "GGML_CPU_ARM_ARCH (default: armv8.6-a+i8mm+dotprod+fp16; usa 'armv8-a' per emulator/x86_64 con traduzione NDK)"
+        required: false
+        default: "armv8.6-a+i8mm+dotprod+fp16"
 
 permissions:
   contents: read
@@ -54,7 +59,7 @@ jobs:
             -DANDROID_PLATFORM=android-28 \
             -DCMAKE_BUILD_TYPE=Release \
             -DGGML_NATIVE=OFF \
-            -DGGML_CPU_ARM_ARCH=armv8.6-a+i8mm+dotprod+fp16 \
+            -DGGML_CPU_ARM_ARCH=${{ github.event.inputs.arm_arch || 'armv8.6-a+i8mm+dotprod+fp16' }} \
             -DGGML_OPENMP=OFF \
             -DGGML_LLAMAFILE=OFF \
             -DBUILD_SHARED_LIBS=ON \
