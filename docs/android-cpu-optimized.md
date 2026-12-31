@@ -13,8 +13,8 @@ Ogni push sul branch (oppure manuale via workflow_dispatch) compila il commit
 - `llamasharp-android-arm64-cpu-optimized.zip`
   - `native/`: `libllama.so`, `libggml.so`, `libggml-base.so`, `libggml-cpu.so`,
     `libmtmd.so`
-  - `tools/`: `llama-bench`, `llama-cli` (binari ELA Android, da pushare su
-    dispositivo per benchmark/test)
+  - `tools/`: `llama-bench`, `llama-app` (binari Android, da pushare su
+    dispositivo per benchmark e sanity test)
   - `SHA256SUMS` (verifica che le librerie caricate siano queste)
 - artifact separato con gli SHA256 (comodo per il changelog/report)
 
