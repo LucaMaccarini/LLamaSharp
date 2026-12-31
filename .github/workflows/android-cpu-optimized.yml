@@ -4,11 +4,11 @@ name: android-cpu-optimized
 # optimize CPU-specifiche (armv8.6-a + i8mm + dotprod + fp16, OpenMP off) e
 # pubblica le librerie native + llama-bench/llama-cli come artifact, in più
 # assembla e pubblica il pacchetto NuGet LLamaSharp.Backend.Cpu.Android.i8mm
-# sul registry git-based (repo LucaMaccarini/Packages).
+# su GitHub Packages (feed https://nuget.pkg.github.com/LucaMaccarini/index.json).
 # Si lancia a ogni push sul branch (es. dopo l'aggiornamento del fork a una
 # nuova versione di LLamaSharp/llama.cpp) e a mano via workflow_dispatch.
-# Il publish richiede il secret PACKAGES_TOKEN (PAT classic con scope 'repo'
-# del utente LucaMaccarini, autorizzato a scrivere sul repo Packages).
+# Il publish richiede il secret PACKAGES_TOKEN (PAT classic del utente
+# LucaMaccarini con scope 'write:packages').
 
 on:
   push:
@@ -131,7 +131,7 @@ jobs:
           name: ${{ env.PKG_ID }}.${{ env.PKG_VERSION }}
           path: nuget/${{ env.PKG_ID }}.${{ env.PKG_VERSION }}.nupkg
 
-      - name: Publish nupkg to Packages registry (git feed)
+      - name: Publish nupkg to GitHub Packages (registry NuGet)
         env:
           PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
         run: |
@@ -139,15 +139,15 @@ jobs:
             echo "::warning::Secret PACKAGES_TOKEN non configurato: pubblicazione al registry saltata (il nupkg resta disponibile come artifact)."
             exit 0
           fi
-          git clone --depth 1 "https://x-access-token:${PACKAGES_TOKEN}@github.com/LucaMaccarini/Packages.git" /tmp/packages-feed
-          cp -v "nuget/$PKG_ID.$PKG_VERSION.nupkg" /tmp/packages-feed/
-          cd /tmp/packages-feed
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$PKG_ID.$PKG_VERSION.nupkg"
-          if git diff --cached --quiet; then
-            echo "Pacchetto $PKG_ID $PKG_VERSION già presente nel registry: nulla da pubblicare."
-            exit 0
-          fi
-          git commit -m "feat: $PKG_ID $PKG_VERSION (llama.cpp $LLAMA_CPP_COMMIT, armv8.6-a+i8mm+dotprod+fp16, pagine 16 KB)"
-          git push origin "HEAD:main"
+          NUPKG="nuget/$PKG_ID.$PKG_VERSION.nupkg"
+          # GitHub Packages.accepts only multipart/form-data PUT (dotnet nuget push is rejected with 403)
+          HTTP_CODE=$(curl -sS -o /tmp/publish-response.txt -w "%{http_code}" \
+            -X PUT \
+            -F "package=@$NUPKG;type=application/octet-stream" \
+            -u "LucaMaccarini:$PACKAGES_TOKEN" \
+            "https://nuget.pkg.github.com/LucaMaccarini/")
+          echo "HTTP $HTTP_CODE - $(cat /tmp/publish-response.txt)"
+          case "$HTTP_CODE" in
+            200|201) echo "Pubblicato $PKG_ID $PKG_VERSION su GitHub Packages." ;;
+            *) echo "::error::Pubblicazione fallita (HTTP $HTTP_CODE)"; exit 1 ;;
+          esac
