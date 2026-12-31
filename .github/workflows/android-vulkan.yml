@@ -103,7 +103,7 @@ jobs:
             -DLLAMA_ALL_WARNINGS=OFF
 
       - name: Build
-        run: cmake --build build --target llama ggml ggml-base ggml-cpu ggml-vulkan mtmd llama-bench llama-app -j "$(nproc)"
+        run: cmake --build build --target llama ggml ggml-base ggml-cpu ggml-vulkan mtmd llama-bench llama-app llama-cli llama-completion -j "$(nproc)"
 
       - name: Package
         run: |
