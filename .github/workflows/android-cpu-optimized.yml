@@ -121,7 +121,7 @@ jobs:
             if [ -z "$src" ]; then echo "libreria mancante nella build: $lib.so"; exit 1; fi
             cp -v "$src" "$root/package/LLamaSharpRuntimes/android-arm64-v8a/native/"
           done
-          sed -e "s/__VERSION__/$PKG_VERSION/g" -e "s/__COMMIT__/$LLAMA_CPP_COMMIT/g" ci/nupkg/"$PKG_ID".nuspec.template "$root/package/$PKG_ID.nuspec"
+          sed -e "s/__VERSION__/$PKG_VERSION/g" -e "s/__COMMIT__/$LLAMA_CPP_COMMIT/g" ci/nupkg/"$PKG_ID".nuspec.template > "$root/package/$PKG_ID.nuspec"
           (cd "$root/package" && zip -qr "../$PKG_ID.$PKG_VERSION.nupkg" .)
           ls -l "$root/$PKG_ID.$PKG_VERSION.nupkg"
 
