@@ -45,18 +45,13 @@ jobs:
           echo "NDK_DIR=$NDK_DIR" >> "$GITHUB_ENV"
           "$NDK_DIR/$CLANG" --version
 
-      - name: Install glslc from Ubuntu (same approach as llama.cpp build-vulkan.yml)
+      - name: Install glslc and SPIRV-Headers from Ubuntu (same approach as llama.cpp build-vulkan.yml)
         run: |
           sudo apt-get update
-          sudo apt-get install -y glslc glslang-tools
+          sudo apt-get install -y glslc glslang-tools spirv-headers
           glslc --version
           glslangValidator --version | head -n1
-
-      - name: Setup SPIRV-Headers (CMake package)
-        run: |
-          git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git /tmp/SPIRV-Headers
-          cmake -S /tmp/SPIRV-Headers -B /tmp/spv-build -DCMAKE_INSTALL_PREFIX=/opt/spirv-headers
-          cmake --install /tmp/spv-build
+          find /usr -name "SPIRV-HeadersConfig.cmake" -o -name "SPIRVHeadersConfig.cmake" | head -n3
 
       - name: Configure (CMake)
         run: |
@@ -73,7 +68,6 @@ jobs:
             -DGGML_VULKAN=ON \
             -DBUILD_SHARED_LIBS=ON \
             "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384" \
-            -DCMAKE_PREFIX_PATH=/opt/spirv-headers \
             -DLLAMA_BUILD_TESTS=OFF \
             -DLLAMA_BUILD_EXAMPLES=OFF \
             -DLLAMA_BUILD_SERVER=ON \
