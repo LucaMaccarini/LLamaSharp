@@ -57,8 +57,8 @@ jobs:
           # in /opt/vkinc/vulkan/ (per #include <vulkan/vulkan.hpp>).
           git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/KhronosGroup/Vulkan-Hpp.git /opt/vulkan-hpp
           mkdir -p /opt/vkinc/vulkan
+          cp -r /opt/vulkan-hpp/Vulkan-Headers/include/vulkan/. /opt/vkinc/vulkan/
           cp /opt/vulkan-hpp/vulkan/*.hpp /opt/vkinc/vulkan/
-          cp /opt/vulkan-hpp/Vulkan-Headers/include/vulkan/*.h /opt/vkinc/vulkan/
           ls /opt/vkinc/vulkan/ | head -20
           mkdir -p /opt/spirv-headers-cfg
           cat > /opt/spirv-headers-cfg/SPIRV-HeadersConfig.cmake <<'EOF'
