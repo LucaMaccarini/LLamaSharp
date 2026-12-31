@@ -5,6 +5,11 @@ name: android-vulkan
 # + llama-bench/llama-cli come artifact.
 # Si lancia a ogni push sul branch (es. dopo l'aggiornamento del fork a una
 # nuova versione di LLamaSharp/llama.cpp) e a mano via workflow_dispatch.
+#
+# Nota: GGML_CPU_ARM_ARCH=armv8-a (generico, senza i8mm/bf16) perché il
+# backend CPU del pacchetto Vulkan viene eseguito anche sull'emulatore
+# x86_64 API-34 (ndk_translation), che non supporta i8mm/bf16; sul telefono
+# il lavoro pesante è sulla GPU Vulkan.
 
 on:
   push:
@@ -80,7 +85,7 @@ jobs:
             -DANDROID_PLATFORM=android-28 \
             -DCMAKE_BUILD_TYPE=Release \
             -DGGML_NATIVE=OFF \
-            -DGGML_CPU_ARM_ARCH=armv8.6-a+i8mm+dotprod+fp16 \
+            -DGGML_CPU_ARM_ARCH=armv8-a \
             -DGGML_OPENMP=OFF \
             -DGGML_LLAMAFILE=OFF \
             -DGGML_VULKAN=ON \
