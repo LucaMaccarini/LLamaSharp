@@ -1,0 +1,94 @@
+name: android-cpu-optimized
+
+# Compila llama.cpp (submodule pinnato del branch) per Android arm64-v8a con
+# optimize CPU-specifiche (armv8.6-a + i8mm + dotprod + fp16, OpenMP off) e
+# pubblica le librerie native + llama-bench/llama-cli come artifact.
+# Si lancia a ogni push sul branch (es. dopo l'aggiornamento del fork a una
+# nuova versione di LLamaSharp/llama.cpp) e a mano via workflow_dispatch.
+
+on:
+  push:
+    branches: [android-cpu-optimized]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 1
+
+      - name: Init llama.cpp submodule (pinned commit)
+        run: |
+          git submodule update --init --depth 1 llama.cpp
+          echo "LLAMA_CPP_COMMIT=$(git -C llama.cpp rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Setup Android NDK r27c
+        run: |
+          NDK_DIR=""
+          if [ -n "$ANDROID_NDK_ROOT" ] && [ -f "$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" ]; then
+            NDK_DIR="$ANDROID_NDK_ROOT"
+          else
+            curl -sSL -o /tmp/ndk.zip "https://dl.google.com/android/repository/android-ndk-r27c-linux.zip"
+            sudo mkdir -p /opt/android
+            sudo chmod 777 /opt/android
+            unzip -q /tmp/ndk.zip -d /opt/android
+            NDK_DIR="/opt/android/android-ndk-r27c"
+          fi
+          echo "NDK_DIR=$NDK_DIR" >> "$GITHUB_ENV"
+          "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/clang --version"
+
+      - name: Configure (CMake)
+        run: |
+          cmake -S llama.cpp -B build \
+            -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DGGML_NATIVE=OFF \
+            -DGGML_CPU_ARM_ARCH=armv8.6-a+i8mm+dotprod+fp16 \
+            -DGGML_OPENMP=OFF \
+            -DGGML_LLAMAFILE=OFF \
+            -DBUILD_SHARED_LIBS=ON \
+            "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384" \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_SERVER=OFF \
+            -DLLAMA_BUILD_COMMON=ON \
+            -DLLAMA_BUILD_TOOLS=ON \
+            -DLLAMA_BUILD_MTMD=ON \
+            -DLLAMA_OPENSSL=OFF \
+            -DLLAMA_ALL_WARNINGS=OFF
+
+      - name: Build
+        run: cmake --build build --target llama ggml ggml-base ggml-cpu mtmd llama-bench llama-cli -j "$(nproc)"
+
+      - name: Package
+        run: |
+          mkdir -p package/native package/tools
+          find build -name "*.so" -exec cp -v {} package/native/ \;
+          find build -name "llama-bench" -o -name "llama-cli" | xargs -r -I{} cp -v {} package/tools/
+          (cd package && sha256sum native/*.so tools/* > SHA256SUMS)
+          ZIP="llamasharp-android-arm64-cpu-optimized"
+          cp package/SHA256SUMS "$ZIP-SHA256SUMS.txt"
+          cd package && zip -qr "../$ZIP.zip" . && cd ..
+          echo "ZIP_NAME=$ZIP" >> "$GITHUB_ENV"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}-${{ env.LLAMA_CPP_COMMIT }}
+          path: ${{ env.ZIP_NAME }}.zip
+
+      - name: Upload SHA256 sums
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP_NAME }}-sha256-${{ env.LLAMA_CPP_COMMIT }}
+          path: ${{ env.ZIP_NAME }}-SHA256SUMS.txt
